@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git init:*)",
+      "Bash(npx create-next-app@latest:*)",
+      "Bash(npm install:*)",
+      "Bash(mkdir -p \"D:/DEV/kruai.app/web/src/app/\\(protected\\)/jobs/[id]\")",
+      "Bash(mkdir -p \"D:/DEV/kruai.app/web/src/app/api/jobs/[id]\")",
+      "Bash(npx tsc:*)",
+      "Bash(npm run:*)",
+      "Bash(curl -L -o src/fonts/NotoSansThai-Regular.ttf \"https://github.com/google/fonts/raw/main/ofl/notosansthai/NotoSansThai%5Bwdth%2Cwght%5D.ttf\")",
+      "Bash(curl -L -o src/fonts/NotoSansThai-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/notosansthai/static/NotoSansThai-Bold.ttf\")",
+      "Bash(curl -L -o src/fonts/NotoSansThai-Regular.ttf \"https://github.com/google/fonts/raw/main/ofl/notosansthai/static/NotoSansThai-Regular.ttf\")",
+      "WebSearch",
+      "Bash(ls D:/DEV/kruai.app/web/next.config*)",
+      "Bash(ssh:*)",
+      "Bash(tar -czf /tmp/kruai-deploy.tar.gz --exclude=./web/node_modules --exclude=./web/.next --exclude=./web/.env.local --exclude=./.git .)",
+      "Bash(scp /tmp/kruai-deploy.tar.gz root@151.246.242.127:/opt/kruai/)"
+    ]
+  }
+}
