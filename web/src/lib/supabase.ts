@@ -1,37 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { cookies } from "next/headers";
 
-// Admin client (service role, bypasses RLS) — สำหรับ API routes
+// Admin client (service role, bypasses RLS)
+// ใช้ fallback ตอน build เพื่อไม่ให้ createClient throw เมื่อไม่มี env vars
 export const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+  process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://placeholder.local",
+  process.env.SUPABASE_SERVICE_ROLE_KEY ?? "placeholder"
 );
-
-// Auth client — อ่าน session จาก cookies (สำหรับ requireAuth)
-export async function createSupabaseServerClient() {
-  const cookieStore = await cookies();
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            );
-          } catch {
-            // Server Components ไม่สามารถ set cookies ได้ — ไม่เป็นไร
-          }
-        },
-      },
-    }
-  );
-}
 
 // Types matching our DB schema
 export interface User {
@@ -40,6 +14,7 @@ export interface User {
   email: string;
   name: string | null;
   plan: "free" | "pro" | "school";
+  role: "user" | "admin";
   school_id: string | null;
   quota_used: number;
   quota_reset: string | null;
@@ -78,11 +53,13 @@ export interface Template {
 export interface Job {
   id: string;
   user_id: string;
-  status: "queued" | "processing" | "done" | "failed";
+  status: "queued" | "processing" | "done" | "partial" | "failed";
   subject: string;
   grade: string;
   unit: string;
   agent_session_id: string | null;
+  raw_content_json: Record<string, unknown> | null;
+  raw_media_json: Record<string, unknown> | null;
   file_docx: string | null;
   file_pptx: string | null;
   file_pdf_worksheet: string | null;

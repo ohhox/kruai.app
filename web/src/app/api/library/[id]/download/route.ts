@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { supabase, createSupabaseServerClient } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import type { Content } from "@/lib/supabase";
+import { getAuthUser } from "@/lib/auth-server";
 
 export async function GET(
   _req: Request,
@@ -23,10 +24,7 @@ export async function GET(
 
   // Pro tier ต้อง login + เช็ค plan
   if (typedContent.tier === "pro") {
-    const authClient = await createSupabaseServerClient();
-    const {
-      data: { user: authUser },
-    } = await authClient.auth.getUser();
+    const authUser = await getAuthUser();
 
     if (!authUser) {
       return NextResponse.json(

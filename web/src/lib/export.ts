@@ -49,8 +49,8 @@ async function embedThaiFonts(pdfDoc: PDFDocument): Promise<{ font: PDFFont; bol
 
   const fontsDir = join(process.cwd(), "src", "fonts");
   const [regularBytes, boldBytes] = await Promise.all([
-    readFile(join(fontsDir, "NotoSansThai-Regular.ttf")),
-    readFile(join(fontsDir, "NotoSansThai-Bold.ttf")),
+    readFile(join(fontsDir, "Sarabun-Regular.ttf")),
+    readFile(join(fontsDir, "Sarabun-Bold.ttf")),
   ]);
 
   const font = await pdfDoc.embedFont(regularBytes, { subset: true });
@@ -229,6 +229,15 @@ async function generateDocx(content: AnyJson): Promise<Buffer> {
   }
 
   const doc = new Document({
+    styles: {
+      default: {
+        document: {
+          run: {
+            language: { value: "th-TH" },
+          },
+        },
+      },
+    },
     sections: [{ children }],
   });
 
@@ -465,7 +474,7 @@ async function generateInfographicPng(content: AnyJson): Promise<Buffer> {
   if (!info) return Buffer.alloc(0);
 
   const fontsDir = join(process.cwd(), "src", "fonts");
-  const fontData = await readFile(join(fontsDir, "NotoSansThai-Regular.ttf"));
+  const fontData = await readFile(join(fontsDir, "Sarabun-Regular.ttf"));
 
   // Build React element tree for satori
   const sectionElements = (info.sections || []).map(
@@ -543,7 +552,7 @@ async function generateInfographicPng(content: AnyJson): Promise<Buffer> {
     height: 1000,
     fonts: [
       {
-        name: "NotoSansThai",
+        name: "Sarabun",
         data: fontData,
         weight: 400,
         style: "normal" as const,
@@ -563,10 +572,15 @@ async function generateInfographicPng(content: AnyJson): Promise<Buffer> {
 // Upload to Supabase Storage
 // ============================================================
 
+export interface UploadResult {
+  urls: FileUrls;
+  errors: string[];
+}
+
 export async function uploadFiles(
   storagePath: string,
   files: GeneratedFiles
-): Promise<FileUrls> {
+): Promise<UploadResult> {
   const urls: FileUrls = {};
 
   const uploads: Array<{
@@ -619,6 +633,8 @@ export async function uploadFiles(
     });
   }
 
+  const errors: string[] = [];
+
   await Promise.all(
     uploads.map(async ({ key, data, filename, contentType }) => {
       const path = `${storagePath}/${filename}`;
@@ -628,13 +644,18 @@ export async function uploadFiles(
 
       if (error) {
         console.error(`Upload failed for ${filename}:`, error);
+        errors.push(`${filename}: ${error.message}`);
       } else {
         urls[key] = path;
       }
     })
   );
 
-  return urls;
+  if (errors.length === uploads.length && uploads.length > 0) {
+    throw new Error(`Upload ล้มเหลวทั้งหมด: ${errors.join(", ")}`);
+  }
+
+  return { urls, errors };
 }
 
 // ============================================================

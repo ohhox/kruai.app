@@ -1,4 +1,5 @@
-import { supabase, createSupabaseServerClient, type User } from "./supabase";
+import { supabase, type User } from "./supabase";
+import { cookies } from "next/headers";
 
 export class AuthError extends Error {
   constructor(
@@ -10,25 +11,32 @@ export class AuthError extends Error {
 }
 
 /**
- * ตรวจ Supabase Auth session → ดึง user จาก public.users
+ * ตรวจ access token จาก cookie → verify กับ GoTrue → ดึง user จาก public.users
  */
 export async function requireAuth(): Promise<User> {
-  const authClient = await createSupabaseServerClient();
-  const {
-    data: { user: authUser },
-  } = await authClient.auth.getUser();
+  const cookieStore = await cookies();
+  const token = cookieStore.get("sb-access-token")?.value;
 
-  if (!authUser) {
+  if (!token) {
     throw new AuthError("กรุณาเข้าสู่ระบบ", 401);
   }
 
-  const { data: user, error } = await supabase
+  const {
+    data: { user: authUser },
+    error,
+  } = await supabase.auth.getUser(token);
+
+  if (error || !authUser) {
+    throw new AuthError("กรุณาเข้าสู่ระบบ", 401);
+  }
+
+  const { data: user, error: dbErr } = await supabase
     .from("users")
     .select("*")
     .eq("auth_id", authUser.id)
     .single();
 
-  if (error || !user) {
+  if (dbErr || !user) {
     throw new AuthError("ไม่พบบัญชีผู้ใช้", 401);
   }
 

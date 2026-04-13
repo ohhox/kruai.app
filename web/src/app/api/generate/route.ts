@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAuth, checkQuota, checkNoActiveJob, AuthError } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { processJob } from "@/lib/agents";
+import { sendAlert } from "@/lib/alerts";
 
 export async function POST(req: Request) {
   try {
@@ -61,6 +62,12 @@ export async function POST(req: Request) {
       );
     }
     console.error("Generate error:", err);
+    sendAlert({
+      type: "api_error",
+      severity: "critical",
+      message: `POST /api/generate — ${err instanceof Error ? err.message : "Unknown error"}`,
+      metadata: { stack: err instanceof Error ? err.stack : undefined },
+    });
     return NextResponse.json(
       { error: "เกิดข้อผิดพลาดภายในระบบ" },
       { status: 500 }

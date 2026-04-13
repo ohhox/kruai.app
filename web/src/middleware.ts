@@ -1,45 +1,29 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isTokenValid } from "@/lib/jwt";
 
-const protectedPaths = ["/dashboard", "/generate", "/jobs", "/templates"];
+// Middleware เช็คแค่ exp claim (ไม่ verify signature) เพื่อ redirect token หมดอายุ/malformed
+// Signature verification ทำใน requireAuth() → supabase.auth.getUser() ที่ API routes + RSC
+// Trade-off: token ปลอมที่มี exp ถูกต้องจะผ่าน middleware ได้ แต่ถูก reject ที่ data layer
+const protectedPaths = ["/dashboard", "/generate", "/jobs", "/templates", "/admin"];
 
 export async function middleware(request: NextRequest) {
-  let response = NextResponse.next({ request });
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          );
-          response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
-          );
-        },
-      },
-    }
-  );
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Skip auth check for callback — tokens arrive via URL hash
+  if (request.nextUrl.pathname === "/auth/callback") {
+    return NextResponse.next();
+  }
 
   const isProtected = protectedPaths.some((p) =>
     request.nextUrl.pathname.startsWith(p)
   );
 
-  if (isProtected && !user) {
-    return NextResponse.redirect(new URL("/login", request.url));
+  if (isProtected) {
+    const token = request.cookies.get("sb-access-token")?.value;
+    if (!token || !isTokenValid(token)) {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
   }
 
-  return response;
+  return NextResponse.next();
 }
 
 export const config = {

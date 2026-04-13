@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { supabase, createSupabaseServerClient, type Content } from "@/lib/supabase";
+import { supabase, type Content } from "@/lib/supabase";
+import { getAuthUser } from "@/lib/auth-server";
 import ContentCard from "@/components/ContentCard";
 import LibraryFilters from "@/components/LibraryFilters";
 
@@ -9,8 +10,7 @@ interface LibraryPageProps {
 
 export default async function LibraryPage({ searchParams }: LibraryPageProps) {
   const params = await searchParams;
-  const authClient = await createSupabaseServerClient();
-  const { data: { user } } = await authClient.auth.getUser();
+  const user = await getAuthUser();
   const isLoggedIn = !!user;
   const subject = params.subject;
   const grade = params.grade;

@@ -143,7 +143,7 @@ export default function JobStatusPage() {
                           url && (
                             <a
                               key={key}
-                              href={url}
+                              href={`/api/jobs/${job.id}/download?file=${key}`}
                               download
                               className="flex items-center justify-between border border-gray-200 rounded-lg px-4 py-3 hover:bg-gray-50 transition-colors"
                             >

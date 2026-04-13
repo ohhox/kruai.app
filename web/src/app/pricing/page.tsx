@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createSupabaseServerClient } from "@/lib/supabase";
+import { getAuthUser } from "@/lib/auth-server";
 import UpgradeButton from "@/components/UpgradeButton";
 
 const PLANS = [
@@ -52,10 +52,7 @@ const PLANS = [
 ];
 
 export default async function PricingPage() {
-  const authClient = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await authClient.auth.getUser();
+  const user = await getAuthUser();
   const isLoggedIn = !!user;
 
   return (

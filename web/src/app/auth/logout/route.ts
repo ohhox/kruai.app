@@ -1,28 +1,27 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
 
 export async function POST(request: Request) {
   const { origin } = new URL(request.url);
   const cookieStore = await cookies();
+  const token = cookieStore.get("sb-access-token")?.value;
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options)
-          );
-        },
-      },
+  // Revoke session ฝั่ง GoTrue (ทำให้ token ใช้ไม่ได้ทันที)
+  if (token) {
+    try {
+      const { data: { user } } = await supabase.auth.getUser(token);
+      if (user) {
+        await supabase.auth.admin.signOut(user.id);
+      }
+    } catch {
+      // ล้ม cookie อยู่ดีแม้ revoke ไม่สำเร็จ
     }
-  );
+  }
 
-  await supabase.auth.signOut();
+  // Clear auth cookies
+  cookieStore.set("sb-access-token", "", { path: "/", maxAge: 0 });
+  cookieStore.set("sb-refresh-token", "", { path: "/", maxAge: 0 });
+
   return NextResponse.redirect(`${origin}/`);
 }

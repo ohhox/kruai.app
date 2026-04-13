@@ -1,11 +1,8 @@
 import Link from "next/link";
-import { createSupabaseServerClient } from "@/lib/supabase";
+import { getAuthUser } from "@/lib/auth-server";
 
 export default async function LandingPage() {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   const isLoggedIn = !!user;
 
   return (

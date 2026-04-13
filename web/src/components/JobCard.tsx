@@ -7,6 +7,7 @@ const STATUS_MAP: Record<Job["status"], { label: string; color: string }> = {
   queued: { label: "รอคิว", color: "bg-yellow-100 text-yellow-800" },
   processing: { label: "กำลังสร้าง...", color: "bg-blue-100 text-blue-800" },
   done: { label: "เสร็จแล้ว", color: "bg-green-100 text-green-800" },
+  partial: { label: "เสร็จบางส่วน", color: "bg-orange-100 text-orange-800" },
   failed: { label: "ผิดพลาด", color: "bg-red-100 text-red-800" },
 };
 

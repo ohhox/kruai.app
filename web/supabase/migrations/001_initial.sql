@@ -10,10 +10,11 @@ CREATE TABLE schools (
   created_at    TIMESTAMPTZ DEFAULT now()
 );
 
--- ตาราง users (auth_id references auth.users จาก GoTrue)
+-- ตาราง users
+-- auth_id = UUID จาก auth.users (GoTrue) — ไม่ใช้ FK constraint เพราะ auth schema สร้างทีหลัง
 CREATE TABLE users (
   id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  auth_id     UUID UNIQUE NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  auth_id     UUID UNIQUE NOT NULL,
   email       TEXT UNIQUE NOT NULL,
   name        TEXT,
   plan        TEXT DEFAULT 'free'
@@ -31,22 +32,15 @@ CREATE TABLE jobs (
   user_id              UUID REFERENCES users(id) NOT NULL,
   status               TEXT DEFAULT 'queued'
                        CHECK (status IN ('queued', 'processing', 'done', 'failed')),
-
-  -- input จากครู
   subject              TEXT NOT NULL,
   grade                TEXT NOT NULL,
   unit                 TEXT NOT NULL,
-
-  -- agent session
   agent_session_id     TEXT,
-
-  -- output URLs (null จนกว่าจะ done)
   file_docx            TEXT,
   file_pptx            TEXT,
   file_pdf_worksheet   TEXT,
   file_pdf_quiz        TEXT,
   file_png_infographic TEXT,
-
   error                TEXT,
   created_at           TIMESTAMPTZ DEFAULT now(),
   completed_at         TIMESTAMPTZ
@@ -55,31 +49,3 @@ CREATE TABLE jobs (
 -- Indexes
 CREATE INDEX idx_jobs_user_id ON jobs(user_id);
 CREATE INDEX idx_jobs_status ON jobs(status);
-
--- Trigger: auto-create public.users เมื่อมี auth user ใหม่ (Google OAuth)
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS trigger AS $$
-BEGIN
-  INSERT INTO public.users (auth_id, email, name, plan, quota_used, quota_reset)
-  VALUES (
-    NEW.id,
-    NEW.email,
-    COALESCE(
-      NEW.raw_user_meta_data->>'full_name',
-      NEW.raw_user_meta_data->>'name'
-    ),
-    'free',
-    0,
-    (date_trunc('month', now()) + interval '1 month')::date
-  )
-  ON CONFLICT (auth_id) DO NOTHING;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
-
-CREATE TRIGGER on_auth_user_created
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
-
--- Storage bucket (run via Supabase dashboard หรือ API)
--- INSERT INTO storage.buckets (id, name, public) VALUES ('generated-files', 'generated-files', false);

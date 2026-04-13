@@ -1,14 +1,11 @@
 "use client";
 
-import { createBrowserClient } from "@supabase/ssr";
+import { getSupabase } from "@/lib/supabase-browser";
 import Link from "next/link";
 
 export default function LoginPage() {
   async function loginWithGoogle() {
-    const supabase = createBrowserClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    );
+    const supabase = getSupabase();
 
     await supabase.auth.signInWithOAuth({
       provider: "google",

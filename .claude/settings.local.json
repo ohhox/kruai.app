@@ -15,7 +15,17 @@
       "Bash(ls D:/DEV/kruai.app/web/next.config*)",
       "Bash(ssh:*)",
       "Bash(tar -czf /tmp/kruai-deploy.tar.gz --exclude=./web/node_modules --exclude=./web/.next --exclude=./web/.env.local --exclude=./.git .)",
-      "Bash(scp /tmp/kruai-deploy.tar.gz root@151.246.242.127:/opt/kruai/)"
+      "Bash(scp /tmp/kruai-deploy.tar.gz root@151.246.242.127:/opt/kruai/)",
+      "Bash(scp \"D:/DEV/kruai.app/web/next.config.ts\" root@151.246.242.127:/opt/kruai/web/next.config.ts)",
+      "Bash(scp \"D:/DEV/kruai.app/web/Dockerfile\" root@151.246.242.127:/opt/kruai/web/Dockerfile)",
+      "Bash(scp \"D:/DEV/kruai.app/web/src/lib/supabase.ts\" root@151.246.242.127:/opt/kruai/web/src/lib/supabase.ts)",
+      "Bash(scp \"D:/DEV/kruai.app/web/src/lib/stripe.ts\" root@151.246.242.127:/opt/kruai/web/src/lib/stripe.ts)",
+      "Bash(scp \"D:/DEV/kruai.app/web/supabase/migrations/001_initial.sql\" root@151.246.242.127:/opt/kruai/web/supabase/migrations/001_initial.sql)",
+      "Bash(scp \"D:/DEV/kruai.app/web/supabase/migrations/000_roles.sql\" root@151.246.242.127:/tmp/000_roles.sql)",
+      "Bash(git add:*)",
+      "Bash(scp:*)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(tar -czf /tmp/kruai-web.tar.gz -C .next/standalone . -C \"D:/DEV/kruai.app/web\" .next/static public)"
     ]
   }
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe";
+import { getStripe } from "@/lib/stripe";
 import { supabase } from "@/lib/supabase";
+import { sendAlert } from "@/lib/alerts";
 
 export async function POST(req: Request) {
   const WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET;
@@ -17,8 +18,14 @@ export async function POST(req: Request) {
 
   let event;
   try {
-    event = stripe.webhooks.constructEvent(body, signature, WEBHOOK_SECRET);
-  } catch {
+    event = getStripe().webhooks.constructEvent(body, signature, WEBHOOK_SECRET);
+  } catch (err) {
+    sendAlert({
+      type: "stripe_error",
+      severity: "critical",
+      message: "Invalid Stripe webhook signature",
+      metadata: { error: err instanceof Error ? err.message : "unknown" },
+    });
     return new Response("Invalid webhook signature", { status: 400 });
   }
 
@@ -76,9 +83,14 @@ export async function POST(req: Request) {
     }
 
     case "invoice.payment_failed": {
-      // TODO: ส่ง email แจ้งเตือนผ่าน Resend
       const invoice = event.data.object;
       console.warn("Payment failed for customer:", invoice.customer);
+      sendAlert({
+        type: "stripe_error",
+        severity: "warning",
+        message: `Payment failed for customer: ${invoice.customer}`,
+        metadata: { customer_id: invoice.customer, invoice_id: invoice.id },
+      });
       break;
     }
   }
