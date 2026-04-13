@@ -12,6 +12,10 @@ export async function PATCH(
     await requireAdmin();
     const { id } = await params;
 
+    if (!/^\d+$/.test(id)) {
+      return NextResponse.json({ error: "Invalid event ID" }, { status: 400 });
+    }
+
     const { error } = await supabase
       .from("system_events")
       .update({ resolved: true, resolved_at: new Date().toISOString() })

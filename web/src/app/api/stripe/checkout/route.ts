@@ -2,10 +2,17 @@ import { NextResponse } from "next/server";
 import { requireAuth, AuthError } from "@/lib/auth";
 import { getStripe, PRICE_IDS } from "@/lib/stripe";
 import { supabase } from "@/lib/supabase";
+import { stripeLimiter, checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
     const user = await requireAuth();
+
+    // Rate limit — ป้องกัน payment spam
+    const { response: rateLimited } = await checkRateLimit(
+      stripeLimiter, 20, req, "คำขอมากเกินไป กรุณารอ {retryAfter}", user.id
+    );
+    if (rateLimited) return rateLimited;
     const body = await req.json();
     const plan = body.plan as "pro" | "school";
 

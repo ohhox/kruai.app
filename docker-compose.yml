@@ -178,8 +178,12 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
-      - kong
-      - auth
+      db:
+        condition: service_healthy
+      kong:
+        condition: service_started
+      auth:
+        condition: service_started
     environment:
       NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
@@ -190,6 +194,8 @@ services:
       NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
       STRIPE_PRO_PRICE_ID: ${STRIPE_PRO_PRICE_ID}
       STRIPE_SCHOOL_PRICE_ID: ${STRIPE_SCHOOL_PRICE_ID}
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
 
   # ─── Nginx ───────────────────────────────────────────────────────────────
   nginx:

@@ -1,8 +1,14 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { authLimiter, checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
+  // Rate limit — ป้องกัน brute force
+  const { response: rateLimited } = await checkRateLimit(
+    authLimiter, 10, request, "คำขอมากเกินไป กรุณารอ {retryAfter}"
+  );
+  if (rateLimited) return rateLimited;
   const { origin } = new URL(request.url);
   const cookieStore = await cookies();
   const token = cookieStore.get("sb-access-token")?.value;

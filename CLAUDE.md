@@ -35,6 +35,7 @@ npx tsc --noEmit # Type check
 | File Storage    | Supabase Storage (bucket: `generated-files`)                                                   |
 | AI              | Claude API via `@anthropic-ai/sdk` (model: `claude-sonnet-4-6`)                                |
 | File Generation | `docx`, `pptxgenjs`, `pdf-lib` (font: Sarabun), `satori` + `@resvg/resvg-js` (infographic PNG) |
+| Job Queue       | pg-boss (PostgreSQL-based, no Redis required)                                                  |
 | Deploy          | Docker (self-hosted VPS: 151.246.242.127)                                                      |
 
 ## Architecture
@@ -49,27 +50,30 @@ Browser → Caddy (HTTPS) → Next.js (Docker)
 
 **Auth flow:** Google OAuth → Supabase GoTrue (PKCE) → localStorage → cookie sync (`sb-access-token`) → server reads cookie for auth
 
-**Generation flow:** POST /api/generate → RAG Agent (curriculum lookup) → Generator Agent (lesson plan + slides + infographic JSON) → Media Agent (worksheets + quizzes JSON) → Export (file generation with Sarabun font) → Upload to Supabase Storage
+**Generation flow:** POST /api/generate → enqueue to pg-boss → Worker picks up → RAG Agent → Generator Agent → Media Agent → Export → Upload to Supabase Storage. pg-boss provides: retry (3x), timeout (15min), persistence (survives restart), stale job recovery (5min cron).
 
 **Error tracking:** Each job step is tagged: `[rag]`, `[generator]`, `[parse_content]`, `[media]`, `[parse_media]`, `[export]`, `[upload]`. Raw AI responses are saved to DB immediately before parsing (preserves data even if parse fails).
 
 ## Key File Locations
 
-- `web/src/middleware.ts` — Auth middleware (checks `sb-access-token` cookie, protects /dashboard, /generate, /jobs, /templates, /admin)
+- `web/src/proxy.ts` — Next.js 16 Proxy (Node.js runtime): auth check + general rate limiting (checks `sb-access-token` cookie, protects /dashboard, /generate, /jobs, /templates, /admin)
 - `web/src/lib/auth.ts` — `requireAuth()`, `checkQuota()`, `checkNoActiveJob()` (reads cookie → verifies with GoTrue → looks up public.users)
 - `web/src/lib/auth-server.ts` — `getAuthUser()` for server components
 - `web/src/lib/admin-auth.ts` — `requireAdmin()` (wraps requireAuth + role check)
 - `web/src/lib/supabase.ts` — Server-side Supabase client (service_role key) + TypeScript interfaces (User, Job, Content, Template)
 - `web/src/lib/supabase-browser.ts` — Browser-side Supabase client (PKCE + localStorage + cookie sync)
 - `web/src/lib/agents.ts` — Agent orchestration (RAG → Generator → Media → Export), raw JSON saving, step-level error tracking
+- `web/src/lib/queue.ts` — pg-boss job queue (enqueue, worker, stale cron)
+- `web/src/lib/alerts.ts` — Discord webhook + DB error alerting (fire-and-forget)
 - `web/src/lib/export.ts` — File generation (.docx, .pptx, .pdf, .png) + Supabase Storage upload
 - `web/src/lib/stripe.ts` — Stripe billing integration
+- `web/src/instrumentation.ts` — Server startup: starts pg-boss worker + stale job cron
 - `web/src/fonts/` — Sarabun-Regular.ttf, Sarabun-Bold.ttf (used by pdf-lib and satori)
 - `web/src/prompts/` — Thai system/task prompts for 3 AI agents
 - `web/src/app/api/` — API routes (generate, jobs, admin, auth)
 - `web/src/app/admin/` — Admin panel (dashboard, users, jobs, content)
 - `web/supabase/migrations/` — Database schema (000-005)
-- `supabase/migrations/` — Additional migrations (006-007: raw_content_json, raw_media_json, user role)
+- `supabase/migrations/` — Additional migrations (006-010: raw_content_json, user role, admin stats RPC, system_events, jobs updated_at)
 
 ## Admin System
 
@@ -178,6 +182,8 @@ Required in `web/.env.local` (and Docker):
 - `SUPABASE_INTERNAL_URL` — Internal Docker URL (http://kong:8000)
 - `ANTHROPIC_API_KEY` — Claude API key
 - `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`
+- `DATABASE_URL` — Direct PostgreSQL connection for pg-boss (e.g. `postgres://postgres:password@db:5432/postgres`)
+- `DISCORD_WEBHOOK_URL` — Discord webhook for error alerts (optional)
 
 ## Agent Skills
 

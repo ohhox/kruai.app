@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { requireAdmin } from "@/lib/admin-auth";
 import { AuthError } from "@/lib/auth";
-import { processJob } from "@/lib/agents";
+import { enqueueGenerateJob } from "@/lib/queue";
 
 export async function POST(
   _req: Request,
@@ -36,8 +36,9 @@ export async function POST(
       .update({ status: "queued", error: null })
       .eq("id", id);
 
-    // Fire-and-forget
-    processJob(id, {
+    // Enqueue via pg-boss (persistent queue with retry + timeout)
+    await enqueueGenerateJob({
+      jobId: id,
       subject: job.subject,
       grade: job.grade,
       unit: job.unit,

@@ -57,16 +57,32 @@ export default async function AdminMonitoringPage({
   const totalPages = Math.ceil((count || 0) / limit);
 
   // สรุปจำนวน unresolved ตาม severity
-  const { count: criticalCount } = await supabase
-    .from("system_events")
-    .select("id", { count: "exact", head: true })
-    .eq("severity", "critical")
-    .eq("resolved", false);
-  const { count: warningCount } = await supabase
-    .from("system_events")
-    .select("id", { count: "exact", head: true })
-    .eq("severity", "warning")
-    .eq("resolved", false);
+  const [
+    { count: criticalCount },
+    { count: warningCount },
+    { count: activeJobCount },
+    { count: failedJobCount },
+  ] = await Promise.all([
+    supabase
+      .from("system_events")
+      .select("id", { count: "exact", head: true })
+      .eq("severity", "critical")
+      .eq("resolved", false),
+    supabase
+      .from("system_events")
+      .select("id", { count: "exact", head: true })
+      .eq("severity", "warning")
+      .eq("resolved", false),
+    supabase
+      .from("jobs")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["queued", "processing"]),
+    supabase
+      .from("jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "failed")
+      .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
+  ]);
 
   return (
     <div>
@@ -93,8 +109,24 @@ export default async function AdminMonitoringPage({
           </p>
         </div>
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-          <p className="text-sm text-gray-600">ทั้งหมด</p>
+          <p className="text-sm text-gray-600">Events ทั้งหมด</p>
           <p className="text-2xl font-bold text-gray-700">{count ?? 0}</p>
+        </div>
+      </div>
+
+      {/* Job Queue Stats */}
+      <div className="grid grid-cols-2 gap-4 mb-6">
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <p className="text-sm text-blue-600">Active Jobs (queued + processing)</p>
+          <p className="text-2xl font-bold text-blue-700">
+            {activeJobCount ?? 0}
+          </p>
+        </div>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+          <p className="text-sm text-red-600">Failed Jobs (24 ชม.)</p>
+          <p className="text-2xl font-bold text-red-700">
+            {failedJobCount ?? 0}
+          </p>
         </div>
       </div>
 

@@ -1,12 +1,20 @@
 import { NextResponse } from "next/server";
 import { requireAuth, checkQuota, checkNoActiveJob, AuthError } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
-import { processJob } from "@/lib/agents";
+import { enqueueGenerateJob } from "@/lib/queue";
 import { sendAlert } from "@/lib/alerts";
+import { checkGenerateRateLimit, addRateLimitHeaders } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
     const user = await requireAuth();
+
+    // Rate limit (admin exempt)
+    if (user.role !== "admin") {
+      const { response: rateLimited } = await checkGenerateRateLimit(req, user.id);
+      if (rateLimited) return rateLimited;
+    }
+
     await checkQuota(user);
     await checkNoActiveJob(user);
 
@@ -40,7 +48,10 @@ export async function POST(req: Request) {
       );
     }
 
-    // เพิ่ม quota (เฉพาะ free)
+    // Enqueue ก่อน — ถ้า pg-boss ล่มจะ throw ก่อนเสีย quota
+    await enqueueGenerateJob({ jobId: job.id, subject, grade, unit });
+
+    // เพิ่ม quota หลัง enqueue สำเร็จ (เฉพาะ free)
     if (user.plan === "free") {
       await supabase
         .from("users")
@@ -48,12 +59,8 @@ export async function POST(req: Request) {
         .eq("id", user.id);
     }
 
-    // Trigger agent processing (fire-and-forget)
-    processJob(job.id, { subject, grade, unit }).catch((err) => {
-      console.error("Agent processing failed:", err);
-    });
-
-    return NextResponse.json({ jobId: job.id });
+    const response = NextResponse.json({ jobId: job.id });
+    return response;
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json(
